@@ -247,6 +247,39 @@ def test_edit_post_preserves_id_and_created_at(
     assert updated_doc.recipe.summary == "Changed again"
 
 
+def test_edit_post_preserves_favorite(crud_client: TestClient, crud_recipes_dir: Path) -> None:
+    """Editing a recipe must not clear the favorite flag — toggle endpoints handle that."""
+    from app.core.parser import parse_file
+
+    # Favorite the recipe first.
+    crud_client.post("/r/overnight-oats/favorite", follow_redirects=False)
+
+    original_path = crud_recipes_dir / "overnight-oats.md"
+    original_doc, _ = parse_file(original_path)
+    assert original_doc.recipe.favorite is True
+
+    # Edit the recipe (form does NOT include a favorite checkbox anymore).
+    form_data = {
+        "title": "Overnight Oats",
+        "summary": "Edited summary",
+        "cuisine": "american",
+        "prep_minutes": "5",
+        "cook_minutes": "0",
+        "total_minutes": "5",
+        "servings": "1",
+        "meal_type": ["breakfast"],
+        "dietary": ["vegan", "dairy-free"],
+        "tags": "no-cook",
+        "ingredients_yaml": VALID_INGREDIENTS,
+        "body": VALID_BODY,
+    }
+    resp = crud_client.post("/r/overnight-oats/edit", data=form_data, follow_redirects=False)
+    assert resp.status_code == 303
+
+    updated_doc, _ = parse_file(original_path)
+    assert updated_doc.recipe.favorite is True, "favorite flag should survive edit"
+
+
 def test_edit_post_unknown_slug_404(crud_client: TestClient) -> None:
     resp = crud_client.post(
         "/r/no-such-recipe/edit",

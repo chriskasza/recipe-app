@@ -5,5 +5,22 @@
       "Bash(.venv/bin/mypy *)",
       "Bash(.venv/bin/pytest *)"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_response.filePath // .tool_input.file_path' | { read -r f; case \"$f\" in *.py) .venv/bin/ruff check \"$f\" 2>&1 || true;; esac; }"
+          },
+          {
+            "type": "command",
+            "command": "jq -r '.tool_response.filePath // .tool_input.file_path' | { read -r f; case \"$f\" in *.py) .venv/bin/mypy --strict app/ 2>&1 || true;; esac; }"
+          }
+        ]
+      }
+    ]
   }
 }
