@@ -214,3 +214,31 @@ def test_set_flag_requires_token(api_client: tuple[TestClient, str]) -> None:
     client, _token = api_client
     resp = client.put("/api/v1/recipes/miso-glazed-eggplant/favorite", json={"value": True})
     assert resp.status_code == 401
+
+
+def test_write_response_handles_symlinked_recipes_dir(tmp_path: Path) -> None:
+    """_write_response must handle paths resolved through a symlinked recipes_dir.
+
+    When `resolve_new_recipe_path` is called with a non-empty folder, it
+    resolves the base directory (following symlinks), so the returned path
+    is inside the real target.  ``_write_response`` must still produce a
+    correct relative path for the API response body.
+    """
+    from app.api.recipes import _write_response
+    from app.services.recipes import WriteOutcome
+
+    real_dir = tmp_path / "real_recipes"
+    real_dir.mkdir()
+    symlink_dir = tmp_path / "recipes_link"
+    symlink_dir.symlink_to(real_dir)
+
+    # Simulate what resolve_new_recipe_path returns for a non-empty folder:
+    # a resolved absolute path inside the real (non-symlink) directory.
+    sub = real_dir / "sub"
+    sub.mkdir()
+    recipe_path = (sub / "slug.md").resolve()
+    recipe_path.write_text("---\ntitle: Test\n---\n")
+
+    outcome = WriteOutcome(slug="slug", path=recipe_path)
+    resp = _write_response(outcome, symlink_dir)
+    assert resp.path == "sub/slug.md"

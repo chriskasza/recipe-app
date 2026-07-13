@@ -172,7 +172,10 @@ def _raise_for_outcome(outcome: WriteOutcome) -> None:
 
 def _write_response(outcome: WriteOutcome, recipes_dir: Path) -> WriteResponse:
     assert outcome.path is not None
-    return WriteResponse(slug=outcome.slug, path=str(outcome.path.relative_to(recipes_dir)))
+    return WriteResponse(
+        slug=outcome.slug,
+        path=str(outcome.path.resolve().relative_to(recipes_dir.resolve())),
+    )
 
 
 @router.post("/recipes", status_code=201)
