@@ -247,9 +247,7 @@ def test_edit_post_preserves_id_and_created_at(
     assert updated_doc.recipe.summary == "Changed again"
 
 
-def test_edit_post_preserves_favorite(
-    crud_client: TestClient, crud_recipes_dir: Path
-) -> None:
+def test_edit_post_preserves_favorite(crud_client: TestClient, crud_recipes_dir: Path) -> None:
     """Editing a recipe must not clear the favorite flag — toggle endpoints handle that."""
     from app.core.parser import parse_file
 
