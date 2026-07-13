@@ -121,6 +121,49 @@ def test_update_recipe_preserves_id_and_created_at(api_client: tuple[TestClient,
     assert after["summary"] == "Updated summary."
 
 
+def test_update_recipe_preserves_favorite(api_client: tuple[TestClient, str]) -> None:
+    """Updating a recipe via PUT must preserve the existing favorite flag."""
+    client, token = api_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Favorite the recipe first.
+    client.put(
+        "/api/v1/recipes/miso-glazed-eggplant/favorite",
+        json={"value": True},
+        headers=headers,
+    )
+    detail = client.get("/api/v1/recipes/miso-glazed-eggplant").json()
+    assert detail["favorite"] is True
+
+    # Update the recipe (partial payload, no favorite field).
+    update_payload = {
+        "title": "Miso-Glazed Eggplant",
+        "summary": "Updated without touching favorite.",
+    }
+    resp = client.put(
+        "/api/v1/recipes/miso-glazed-eggplant",
+        json=update_payload,
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+
+    after = client.get("/api/v1/recipes/miso-glazed-eggplant").json()
+    assert after["favorite"] is True, "favorite flag should survive a PUT update"
+
+
+def test_create_recipe_preserves_favorite_true(api_client: tuple[TestClient, str]) -> None:
+    """Creating a recipe with favorite=True must store the flag."""
+    client, token = api_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    payload = {**NEW_RECIPE, "title": "Favorite Pancakes", "favorite": True}
+    resp = client.post("/api/v1/recipes", json=payload, headers=headers)
+    assert resp.status_code == 201, resp.text
+
+    detail = client.get(f"/api/v1/recipes/{resp.json()['slug']}").json()
+    assert detail["favorite"] is True
+
+
 def test_update_unknown_slug_404(api_client: tuple[TestClient, str]) -> None:
     client, token = api_client
     resp = client.put(

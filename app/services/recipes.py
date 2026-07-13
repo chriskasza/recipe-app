@@ -203,6 +203,7 @@ def build_markdown(
     existing_id: str | None,
     existing_created_at: datetime | None,
     existing_archived: bool,
+    existing_favorite: bool,
     existing_nutrition: Any,
 ) -> tuple[str, list[ValidationIssue]]:
     """Build the canonical Markdown file text from a recipe draft.
@@ -303,7 +304,7 @@ def build_markdown(
     cm["created_at"] = created_at_str
     cm["updated_at"] = now_str
     cm["archived"] = existing_archived
-    cm["favorite"] = draft.favorite
+    cm["favorite"] = existing_favorite
 
     buf = io.StringIO()
     _yaml().dump(cm, buf)
@@ -396,6 +397,7 @@ def create_recipe(draft: RecipeDraft, *, recipes_dir: Path, db_path: Path) -> Wr
         existing_id=None,
         existing_created_at=None,
         existing_archived=False,
+        existing_favorite=draft.favorite,
         existing_nutrition=None,
     )
     if build_errors:
@@ -427,6 +429,7 @@ def update_recipe(
     existing_id = existing_doc.recipe.id
     existing_created_at = existing_doc.recipe.created_at
     existing_archived = existing_doc.recipe.archived
+    existing_favorite = existing_doc.recipe.favorite
     existing_nutrition = existing_doc.raw_yaml.get("nutrition")
 
     text, build_errors = build_markdown(
@@ -435,6 +438,7 @@ def update_recipe(
         existing_id=existing_id,
         existing_created_at=existing_created_at,
         existing_archived=existing_archived,
+        existing_favorite=existing_favorite,
         existing_nutrition=existing_nutrition,
     )
     if build_errors:
