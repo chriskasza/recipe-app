@@ -66,6 +66,7 @@ This clears UA-sniffing blocks. It does **not** clear bot walls that fingerprint
 ```python
 import sys
 from curl_cffi import requests
+
 r = requests.get(sys.argv[1], impersonate="chrome", timeout=30)
 sys.stderr.write(f"HTTP {r.status_code}\n")
 open("/app/tmp/recipe-page.html", "w").write(r.text)
