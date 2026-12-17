@@ -1,0 +1,1 @@
+identity check for claude (nixos-config#69)
