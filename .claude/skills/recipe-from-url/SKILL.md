@@ -66,6 +66,7 @@ This clears UA-sniffing blocks. It does **not** clear bot walls that fingerprint
 ```python
 import sys
 from curl_cffi import requests
+
 r = requests.get(sys.argv[1], impersonate="chrome", timeout=30)
 sys.stderr.write(f"HTTP {r.status_code}\n")
 open("/app/tmp/recipe-page.html", "w").write(r.text)
@@ -82,7 +83,11 @@ This assumes the `app` service is already up. If `docker compose exec` reports t
 **Tier 3 — ask the human to grab it from a real browser.** When both automated tiers are blocked, the user's own browser is already past the wall (it solved the JS challenge / holds the session cookie). Ask them to open the URL, open DevTools (F12) → Console, and run this snippet, which copies every JSON-LD block to their clipboard:
 
 ```js
-copy([...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent).join('\n---\n'))
+copy(
+  [...document.querySelectorAll('script[type="application/ld+json"]')]
+    .map((s) => s.textContent)
+    .join("\n---\n"),
+);
 ```
 
 Ask them to paste the result back into the chat. That JSON-LD is the same structured data Tier 1/2 would have yielded — proceed to Step 2 with it.
@@ -90,7 +95,10 @@ Ask them to paste the result back into the chat. That JSON-LD is the same struct
 If the clipboard comes back empty (some sites render the recipe only in HTML, no JSON-LD), ask them to run this fallback instead and paste the output — then extract fields from the visible text:
 
 ```js
-copy(document.querySelector('main, article, [itemtype*="Recipe"]')?.innerText ?? document.body.innerText)
+copy(
+  document.querySelector('main, article, [itemtype*="Recipe"]')?.innerText ??
+    document.body.innerText,
+);
 ```
 
 If all three tiers fail (the human reports a paywall stub, no recipe content, or declines), **stop and tell the user** — name what happened (blocked, JS-only, paywalled) and link them back to the URL. Don't fabricate a recipe from an inadequate source.
@@ -109,27 +117,27 @@ If any of those fails, **stop and tell the user why** — name the specific reas
 
 Read `docs/recipe-format.md` if you need a refresher on the schema. The mapping below covers the common case.
 
-| Source | Canonical | Notes |
-|---|---|---|
-| JSON-LD `name` / page `<h1>` | `title` | Required. |
-| JSON-LD `description` (one sentence) | `summary` | Longer descriptions go to the `## Description` body section instead. |
-| JSON-LD `recipeCuisine` | `cuisine` | Free-form, lowercase. |
-| JSON-LD `recipeCategory` / `keywords` | split: `meal_type` (controlled vocab) + `tags` (free-form) | |
-| JSON-LD `suitableForDiet` | `dietary` | Map to controlled vocab. |
-| ISO 8601 `prepTime` (e.g. `PT15M`) | `prep_minutes: 15` | Convert from duration. |
-| ISO 8601 `cookTime` | `cook_minutes` | |
-| ISO 8601 `totalTime` | `total_minutes` | If only one of prep/cook/total is given, populate only that field — don't infer the others. The validator only flags time-math when all three are present. |
-| JSON-LD `recipeYield` (numeric) | `servings` | |
-| JSON-LD `recipeYield` (e.g. `"1 loaf"`, `"24 cookies"`) | `yield_note` | |
-| Page URL + JSON-LD `author.name` | `source: { url, attribution }` | Attribution is free-form, e.g. `"Sam Sifton, NYT Cooking, 2023"`. |
-| `recipeIngredient` line (raw string) | one `ingredients[]` entry | See "Ingredient parsing" below. |
-| `recipeInstructions` | `## Instructions` body section | Preserve numbered or bulleted structure. |
-| Long-form `description` | `## Description` body section | |
-| Tips / cook's notes | `## Notes` body section | |
-| Substitution suggestions | `## Substitutions` body section | |
-| Make-ahead / storage info | `## Make-ahead` body section | |
-| JSON-LD `nutrition.*` | `nutrition.*` | Strip units from values ("220 kcal" → `220`). |
-| JSON-LD `image` / hero `<img>` | download → `images[]` | Download the file (Step 3b) and reference it in `images`. See "Image handling" below. |
+| Source                                                  | Canonical                                                  | Notes                                                                                                                                                      |
+| ------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON-LD `name` / page `<h1>`                            | `title`                                                    | Required.                                                                                                                                                  |
+| JSON-LD `description` (one sentence)                    | `summary`                                                  | Longer descriptions go to the `## Description` body section instead.                                                                                       |
+| JSON-LD `recipeCuisine`                                 | `cuisine`                                                  | Free-form, lowercase.                                                                                                                                      |
+| JSON-LD `recipeCategory` / `keywords`                   | split: `meal_type` (controlled vocab) + `tags` (free-form) |                                                                                                                                                            |
+| JSON-LD `suitableForDiet`                               | `dietary`                                                  | Map to controlled vocab.                                                                                                                                   |
+| ISO 8601 `prepTime` (e.g. `PT15M`)                      | `prep_minutes: 15`                                         | Convert from duration.                                                                                                                                     |
+| ISO 8601 `cookTime`                                     | `cook_minutes`                                             |                                                                                                                                                            |
+| ISO 8601 `totalTime`                                    | `total_minutes`                                            | If only one of prep/cook/total is given, populate only that field — don't infer the others. The validator only flags time-math when all three are present. |
+| JSON-LD `recipeYield` (numeric)                         | `servings`                                                 |                                                                                                                                                            |
+| JSON-LD `recipeYield` (e.g. `"1 loaf"`, `"24 cookies"`) | `yield_note`                                               |                                                                                                                                                            |
+| Page URL + JSON-LD `author.name`                        | `source: { url, attribution }`                             | Attribution is free-form, e.g. `"Sam Sifton, NYT Cooking, 2023"`.                                                                                          |
+| `recipeIngredient` line (raw string)                    | one `ingredients[]` entry                                  | See "Ingredient parsing" below.                                                                                                                            |
+| `recipeInstructions`                                    | `## Instructions` body section                             | Preserve numbered or bulleted structure.                                                                                                                   |
+| Long-form `description`                                 | `## Description` body section                              |                                                                                                                                                            |
+| Tips / cook's notes                                     | `## Notes` body section                                    |                                                                                                                                                            |
+| Substitution suggestions                                | `## Substitutions` body section                            |                                                                                                                                                            |
+| Make-ahead / storage info                               | `## Make-ahead` body section                               |                                                                                                                                                            |
+| JSON-LD `nutrition.*`                                   | `nutrition.*`                                              | Strip units from values ("220 kcal" → `220`).                                                                                                              |
+| JSON-LD `image` / hero `<img>`                          | download → `images[]`                                      | Download the file (Step 3b) and reference it in `images`. See "Image handling" below.                                                                      |
 
 #### Controlled vocabularies
 
@@ -236,15 +244,30 @@ The command accepts one JSON object. Only `title` and per-ingredient `name`+`ori
   "total_minutes": 40,
   "servings": 4,
   "yield_note": "1 loaf",
-  "source": {"url": "https://...", "attribution": "Author, Year"},
+  "source": { "url": "https://...", "attribution": "Author, Year" },
   "equipment": ["dutch oven", "fine-mesh sieve"],
   "ingredients": [
-    {"name": "olive oil", "qty": 2, "unit": "tbsp", "original": "2 Tbsp olive oil"},
-    {"name": "garlic", "qty": 3, "unit": "clove", "prep": "minced", "original": "3 garlic cloves, minced"},
-    {"name": "fresh thyme", "optional": true, "original": "A few sprigs of fresh thyme (optional)"}
+    {
+      "name": "olive oil",
+      "qty": 2,
+      "unit": "tbsp",
+      "original": "2 Tbsp olive oil"
+    },
+    {
+      "name": "garlic",
+      "qty": 3,
+      "unit": "clove",
+      "prep": "minced",
+      "original": "3 garlic cloves, minced"
+    },
+    {
+      "name": "fresh thyme",
+      "optional": true,
+      "original": "A few sprigs of fresh thyme (optional)"
+    }
   ],
-  "nutrition": {"calories": 320, "protein_g": 18, "carbs_g": 30, "fat_g": 12},
-  "images": [{"path": "images/<slug>.jpg", "alt": "Recipe title"}],
+  "nutrition": { "calories": 320, "protein_g": 18, "carbs_g": 30, "fat_g": 12 },
+  "images": [{ "path": "images/<slug>.jpg", "alt": "Recipe title" }],
   "body": {
     "description": "Optional long-form description (1-2 paragraphs).",
     "instructions": "1. First step.\n2. Second step.\n3. Third step.",

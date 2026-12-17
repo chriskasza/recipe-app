@@ -29,6 +29,6 @@ tmp/
 # Developer scratch — populate via recipe-from-url skill; not committed
 /recipes/
 
-# Agent worktrees (see nixos-config docs/workflow.md)
+# Agent worktrees
 .claude/worktrees/
 .worktrees/
